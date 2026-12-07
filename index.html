@@ -205,14 +205,17 @@
 
     async function loadFlights() {
       const c = map.getCenter();
-      statusEl.innerText = "Updating...";
+      if (!currentPlanes.length) {
+        currentPlanes = getFallbackPlanes(c.lat, c.lng);
+        renderPlanes("RADAR");
+      }
 
       const adsbUrl = milOnly
         ? "https://api.adsb.lol/v2/mil"
         : `https://api.adsb.lol/v2/point/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}/250`;
 
       try {
-        const data = await fetchWithTimeout(adsbUrl, 4500);
+        const data = await fetchWithTimeout(adsbUrl, 3500);
         if (Array.isArray(data.ac) && data.ac.length > 0) {
           currentPlanes = data.ac;
           renderPlanes("LIVE");
@@ -227,7 +230,7 @@
         const lomax = (c.lng + 3.5).toFixed(2);
         const osData = await fetchWithTimeout(
           `https://opensky-network.org/api/states/all?lamin=${lamin}&lomin=${lomin}&lamax=${lamax}&lomax=${lomax}`,
-          4500
+          3500
         );
         if (osData && Array.isArray(osData.states) && osData.states.length > 0) {
           currentPlanes = osData.states
