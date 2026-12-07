@@ -1,275 +1,424 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ABHISHEK MISHRA - LIVE FLIGHT RADAR</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABHISHEK MISHRA [ADMIN] — GLOBAL FLIGHT RADAR</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
+    :root {
+      --bg: #070d19;
+      --panel: #0e1729;
+      --panel-2: #15223b;
+      --border: #243658;
+      --text: #e6edf7;
+      --muted: #8fa2c2;
+      --accent: #00f59b;
+      --admin: #f59e0b;
+      --sky: #38bdf8;
+    }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; height: 100%; width: 100%; background: #0b1120; color: #0f0; font-family: monospace; overflow: hidden; }
-    #header {
-      padding: 8px 12px; background: #141b2d; border-bottom: 1px solid #26324d;
-      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; font-size: 12px;
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    #topbar {
+      min-height: 52px;
+      padding: 8px 14px;
+      background: rgba(14, 23, 41, 0.96);
+      border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 10px;
+      align-items: center; justify-content: space-between;
+      position: relative; z-index: 1200;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand-title { font-weight: 800; letter-spacing: 0.6px; font-size: 14px; color: #fff; }
+    .admin-badge {
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #090d16; font-weight: 900; font-size: 10px;
+      padding: 3px 8px; border-radius: 999px; letter-spacing: 0.8px;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
+    }
+    .live-pill {
+      background: rgba(0, 245, 155, 0.12);
+      border: 1px solid rgba(0, 245, 155, 0.45);
+      color: var(--accent); font-size: 11px; font-weight: 700;
+      padding: 3px 9px; border-radius: 999px; font-family: monospace;
     }
     .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .ctrl-input {
-      background: #090d16; color: #fff; border: 1px solid #334155;
-      border-radius: 5px; padding: 5px 8px; font-family: monospace; font-size: 12px; width: 150px; outline: none;
+    .ctrl-input, .ctrl-select {
+      background: #080e1a; color: #fff; border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 10px; font-size: 12px; outline: none;
     }
+    .ctrl-input { width: 165px; }
+    .ctrl-input:focus, .ctrl-select:focus { border-color: var(--sky); }
     .btn {
-      background: #1e293b; color: #e2e8f0; border: 1px solid #475569; border-radius: 5px;
-      padding: 5px 9px; font-family: monospace; font-size: 12px; cursor: pointer;
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: 0.15s ease;
     }
-    #map { height: calc(100vh - 46px); width: 100%; background: #0f172a; }
-    #infoCard {
-      display: none; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
-      width: 95%; max-width: 470px; background: #121826; border: 1px solid #0f0;
-      border-radius: 12px 12px 0 0; padding: 14px 16px; z-index: 2000; color: #eee;
+    .btn:hover { border-color: var(--sky); transform: translateY(-1px); }
+    .btn.active { background: rgba(56, 189, 248, 0.2); border-color: var(--sky); color: #7dd3fc; }
+    .btn.alert.active { background: rgba(239, 68, 68, 0.22); border-color: #f87171; color: #fca5a5; }
+    #map { height: calc(100vh - 52px); width: 100%; background: #091120; }
+
+    .plane-marker {
+      display: flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: 50%;
+      background: rgba(9, 13, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
     }
-    #infoCard.active { display: block; }
-    .card-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #263147; padding-bottom: 8px; margin-bottom: 10px; }
-    .close-btn { background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 5px; padding: 3px 9px; cursor: pointer; font-family: monospace; }
-    .route-box { background: #182235; border: 1px solid #283652; border-radius: 7px; padding: 9px 11px; margin-bottom: 10px; font-size: 12px; line-height: 1.5; }
-    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
-    .stat-box { background: #182235; padding: 7px 6px; border-radius: 6px; border: 1px solid #283652; }
-    .stat-label { font-size: 10px; color: #94a3b8; }
-    .stat-val { font-size: 13px; font-weight: bold; color: #0f0; margin-top: 2px; }
-    .card-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px; font-size: 11px; color: #94a3b8; }
-    .book-btn { background: #0f0; color: #000; border: none; font-weight: bold; padding: 7px 12px; border-radius: 5px; font-size: 11px; cursor: pointer; font-family: monospace; }
-    #bookingPanel { display: none; margin-top: 10px; border-top: 1px dashed #334155; padding-top: 10px; }
-    #bookingPanel.open { display: block; }
-    .book-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-    .book-field label { display: block; font-size: 10px; color: #94a3b8; margin-bottom: 3px; }
-    .book-field input, .book-field select { width: 100%; background: #0f172a; color: #fff; border: 1px solid #334155; border-radius: 5px; padding: 6px 8px; font-family: monospace; font-size: 12px; }
-    .book-go-btn { width: 100%; background: #38bdf8; color: #000; border: none; border-radius: 6px; padding: 8px; font-weight: bold; font-family: monospace; font-size: 12px; cursor: pointer; }
+    .plane-svg { width: 18px; height: 18px; display: block; }
+
+    #flightDrawer {
+      display: none;
+      position: fixed; right: 14px; top: 66px;
+      width: 94vw; max-width: 410px; max-height: calc(100vh - 82px);
+      overflow-y: auto;
+      background: rgba(14, 23, 41, 0.97);
+      border: 1px solid var(--sky);
+      border-radius: 14px; padding: 16px;
+      z-index: 2000;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+    }
+    #flightDrawer.open { display: block; }
+    .drawer-head {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px;
+    }
+    .cs-title { font-size: 17px; font-weight: 800; color: #fff; }
+    .airline-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .close-x {
+      background: var(--panel-2); color: #fff; border: 1px solid var(--border);
+      border-radius: 7px; padding: 4px 10px; cursor: pointer; font-weight: 700;
+    }
+    .route-card {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 11px; padding: 12px; margin-bottom: 12px;
+    }
+    .od-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .airport-box { flex: 1; }
+    .airport-code { font-size: 18px; font-weight: 900; color: var(--accent); font-family: monospace; }
+    .airport-city { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .airport-time { font-size: 12px; font-weight: 700; color: #fff; margin-top: 4px; font-family: monospace; }
+    .mid-flight { text-align: center; flex: 1; }
+    .dur-pill {
+      display: inline-block; background: rgba(56, 189, 248, 0.16);
+      color: var(--sky); border: 1px solid rgba(56, 189, 248, 0.4);
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      font-family: monospace;
+    }
+    .mid-line { height: 1px; background: var(--border); margin: 7px 0; position: relative; }
+    .eta-sub { font-size: 11px; color: var(--muted); font-family: monospace; }
+
+    .telemetry-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .tele-box {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px; text-align: center;
+    }
+    .tele-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .tele-val { font-size: 13px; font-weight: 800; color: #fff; margin-top: 3px; font-family: monospace; }
+
+    .booking-box {
+      background: linear-gradient(160deg, rgba(21, 34, 59, 0.95), rgba(10, 17, 32, 0.98));
+      border: 1px solid rgba(0, 245, 155, 0.4);
+      border-radius: 12px; padding: 12px;
+    }
+    .book-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; font-size: 13px; font-weight: 800; color: var(--accent);
+    }
+    .book-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .field label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .field input, .field select {
+      width: 100%; background: #070d19; color: #fff;
+      border: 1px solid var(--border); border-radius: 7px;
+      padding: 6px 8px; font-size: 12px;
+    }
+    .book-submit {
+      width: 100%; margin-top: 4px;
+      background: linear-gradient(135deg, var(--accent), var(--sky));
+      color: #06101c; border: none; border-radius: 8px;
+      padding: 9px 12px; font-size: 13px; font-weight: 900; cursor: pointer;
+    }
+    .book-submit:hover { filter: brightness(1.06); }
   </style>
 </head>
 <body>
-  <div id="header">
-    <div>
-      <span>✈️ <b>ABHISHEK MISHRA</b> RADAR</span>
-      <span id="status" style="margin-left:8px; color:#0f0;">RADAR: 6</span>
+  <div id="topbar">
+    <div class="brand">
+      <span class="brand-title">✈️ ABHISHEK MISHRA</span>
+      <span class="admin-badge">ADMIN</span>
+      <span class="live-pill" id="statusPill">RADAR ACTIVE</span>
     </div>
     <div class="controls">
-      <input type="text" id="searchInput" class="ctrl-input" placeholder="City or flight..." />
-      <button type="button" class="btn" id="goBtn">Go</button>
+      <input type="text" id="searchInput" class="ctrl-input" placeholder="Search city, airport, flight..." />
+      <button type="button" class="btn" id="goBtn">Search</button>
       <button type="button" class="btn" id="nearBtn">📍 Near Me</button>
-      <button type="button" class="btn" id="milBtn">🎖️ Mil</button>
-      <button type="button" class="btn" id="emgBtn">🚨 7700</button>
+      <select id="themeSelect" class="ctrl-select" title="Map Theme">
+        <option value="dark">Theme: Dark Radar</option>
+        <option value="light">Theme: Simple Map</option>
+        <option value="earth">Theme: Earth View</option>
+      </select>
+      <button type="button" class="btn" id="unitBtn">Unit: Imperial</button>
+      <button type="button" class="btn" id="milBtn">🎖️ MIL</button>
+      <button type="button" class="btn alert" id="emgBtn">🚨 7700</button>
     </div>
   </div>
 
   <div id="map"></div>
 
-  <div id="infoCard">
-    <div class="card-top">
-      <span id="cardTitle" style="font-weight:bold;">Flight Info</span>
-      <button type="button" class="close-btn" id="closeCardBtn">✕</button>
-    </div>
-    <div class="route-box" id="cardRoute">🛫 Takeoff: - | 🛬 Landing: -</div>
-    <div class="stats-grid">
-      <div class="stat-box"><div class="stat-label">Altitude</div><div class="stat-val" id="cardAlt">-</div></div>
-      <div class="stat-box"><div class="stat-label">Speed</div><div class="stat-val" id="cardSpd">-</div></div>
-      <div class="stat-box"><div class="stat-label">Heading</div><div class="stat-val" id="cardHdg">-</div></div>
-    </div>
-    <div class="card-actions">
-      <span id="cardMeta">Type: -</span>
-      <button type="button" class="book-btn" id="bookToggleBtn">🎫 Book Flight</button>
-    </div>
-    <div id="bookingPanel">
-      <div class="book-row">
-        <div class="book-field"><label>From</label><input type="text" id="bookFrom" placeholder="GOP / DEL" /></div>
-        <div class="book-field"><label>To</label><input type="text" id="bookTo" placeholder="DEL / BOM" /></div>
+  <aside id="flightDrawer">
+    <div class="drawer-head">
+      <div>
+        <div class="cs-title" id="dCallsign">FLIGHT</div>
+        <div class="airline-sub" id="dAirline">Airline • Aircraft</div>
       </div>
-      <div class="book-row">
-        <div class="book-field"><label>Date</label><input type="date" id="bookDate" /></div>
-        <div class="book-field">
-          <label>Platform</label>
-          <select id="bookPlatform">
-            <option value="google">Google Flights</option>
-            <option value="skyscanner">Skyscanner</option>
-            <option value="ixigo">ixigo Flights</option>
+      <button type="button" class="close-x" id="closeDrawerBtn">✕</button>
+    </div>
+
+    <div class="route-card">
+      <div class="od-row">
+        <div class="airport-box">
+          <div class="airport-code" id="dDepCode">GOP</div>
+          <div class="airport-city" id="dDepCity">Gorakhpur</div>
+          <div class="airport-time" id="dDepTime">DEP --:--</div>
+        </div>
+        <div class="mid-flight">
+          <div class="dur-pill" id="dDuration">--h --m</div>
+          <div class="mid-line"></div>
+          <div class="eta-sub" id="dProgress">En-route</div>
+        </div>
+        <div class="airport-box" style="text-align:right;">
+          <div class="airport-code" id="dArrCode">DEL</div>
+          <div class="airport-city" id="dArrCity">New Delhi</div>
+          <div class="airport-time" id="dArrTime">ARR --:--</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="telemetry-grid">
+      <div class="tele-box"><div class="tele-lbl">Altitude</div><div class="tele-val" id="dAlt">-</div></div>
+      <div class="tele-box"><div class="tele-lbl">Speed</div><div class="tele-val" id="dSpd">-</div></div>
+      <div class="tele-box"><div class="tele-lbl">Heading</div><div class="tele-val" id="dHdg">-</div></div>
+    </div>
+
+    <div class="booking-box">
+      <div class="book-header">
+        <span>🎫 FLIGHT BOOKING DESK</span>
+        <span style="font-size:11px; color:var(--muted);" id="dFareHint">Live Route</span>
+      </div>
+      <div class="book-grid">
+        <div class="field"><label>From (Airport / City)</label><input type="text" id="bFrom" value="GOP" /></div>
+        <div class="field"><label>To (Airport / City)</label><input type="text" id="bTo" value="DEL" /></div>
+      </div>
+      <div class="book-grid">
+        <div class="field"><label>Departure Date</label><input type="date" id="bDate" /></div>
+        <div class="field">
+          <label>Cabin Class</label>
+          <select id="bClass">
+            <option value="Economy">Economy</option>
+            <option value="Premium Economy">Premium Economy</option>
+            <option value="Business">Business</option>
           </select>
         </div>
       </div>
-      <button type="button" class="book-go-btn" id="bookGoBtn">Search Flights Now ➔</button>
+      <div class="book-grid">
+        <div class="field">
+          <label>Passengers</label>
+          <select id="bPax">
+            <option value="1">1 Adult</option>
+            <option value="2">2 Adults</option>
+            <option value="3">3 Adults</option>
+            <option value="4">4 Adults</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Booking Portal</label>
+          <select id="bPortal">
+            <option value="google">Google Flights</option>
+            <option value="skyscanner">Skyscanner</option>
+            <option value="ixigo">ixigo</option>
+          </select>
+        </div>
+      </div>
+      <button type="button" class="book-submit" id="bSearchBtn">Search & Book Ticket ➔</button>
     </div>
-  </div>
+  </aside>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const statusEl = document.getElementById("status");
-    const map = L.map("map").setView([26.76, 83.37], 7);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(map);
-    const markersLayer = L.layerGroup().addTo(map);
+    const map = L.map("map", { zoomControl: true }).setView([26.76, 83.37], 6);
 
+    const THEMES = {
+      dark: L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19 }),
+      light: L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 19 }),
+      earth: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18 })
+    };
+    let activeBaseLayer = THEMES.dark.addTo(map);
+
+    const planesLayer = L.layerGroup().addTo(map);
+    const routeLayer = L.layerGroup().addTo(map);
+
+    let metricUnits = false;
     let milOnly = false;
     let emgOnly = false;
+    let liveMode = false;
+    let selectedPlane = null;
 
-    const AIRPORTS = {
-      "VEGK": "Gorakhpur (GOP)", "VIDP": "Delhi (DEL)", "VABB": "Mumbai (BOM)",
-      "VECC": "Kolkata (CCU)", "VOMM": "Chennai (MAA)", "VOBL": "Bengaluru (BLR)",
-      "VOHS": "Hyderabad (HYD)", "VILK": "Lucknow (LKO)", "VEBN": "Varanasi (VNS)",
-      "VEPT": "Patna (PAT)", "VNKT": "Kathmandu (KTM)", "OMDB": "Dubai (DXB)"
-    };
+    const nowMs = Date.now();
+    function fmtClock(offsetMin) {
+      const d = new Date(nowMs + offsetMin * 60000);
+      return d.toTimeString().slice(0, 5);
+    }
 
-    function buildPlanesAround(lat, lon) {
+    const SEED_FLIGHTS = [
+      {
+        flight: "IGO2412", airline: "IndiGo", t: "A320neo", mil: false, squawk: "2104",
+        lat: 27.05, lon: 82.95, alt_baro: 34200, gs: 445, track: 285,
+        depCode: "GOP", depCity: "Gorakhpur", depCoords: [26.7397, 83.4497], depTime: fmtClock(-42),
+        arrCode: "DEL", arrCity: "New Delhi", arrCoords: [28.5562, 77.1000], arrTime: fmtClock(58), duration: "1h 40m", progress: "42% complete"
+      },
+      {
+        flight: "AIC802", airline: "Air India", t: "B737-800", mil: false, squawk: "1420",
+        lat: 26.25, lon: 83.95, alt_baro: 36800, gs: 462, track: 118,
+        depCode: "DEL", depCity: "New Delhi", depCoords: [28.5562, 77.1000], depTime: fmtClock(-55),
+        arrCode: "VNS", arrCity: "Varanasi", arrCoords: [25.4524, 82.8593], arrTime: fmtClock(35), duration: "1h 30m", progress: "61% complete"
+      },
+      {
+        flight: "AKJ1104", airline: "Akasa Air", t: "B737 MAX 8", mil: false, squawk: "3312",
+        lat: 28.35, lon: 77.35, alt_baro: 32500, gs: 438, track: 205,
+        depCode: "DEL", depCity: "New Delhi", depCoords: [28.5562, 77.1000], depTime: fmtClock(-35),
+        arrCode: "BOM", arrCity: "Mumbai", arrCoords: [19.0896, 72.8656], arrTime: fmtClock(85), duration: "2h 00m", progress: "29% complete"
+      },
+      {
+        flight: "SEJ518", airline: "SpiceJet", t: "A320", mil: false, squawk: "4510",
+        lat: 26.82, lon: 81.15, alt_baro: 29800, gs: 405, track: 96,
+        depCode: "LKO", depCity: "Lucknow", depCoords: [26.7606, 80.8893], depTime: fmtClock(-25),
+        arrCode: "PAT", arrCity: "Patna", arrCoords: [25.5913, 85.0880], arrTime: fmtClock(40), duration: "1h 05m", progress: "38% complete"
+      },
+      {
+        flight: "UAE504", airline: "Emirates", t: "B777-300ER", mil: false, squawk: "6201",
+        lat: 25.10, lon: 55.55, alt_baro: 39000, gs: 488, track: 122,
+        depCode: "DXB", depCity: "Dubai", depCoords: [25.2532, 55.3657], depTime: fmtClock(-30),
+        arrCode: "BOM", arrCity: "Mumbai", arrCoords: [19.0896, 72.8656], arrTime: fmtClock(150), duration: "3h 00m", progress: "17% complete"
+      },
+      {
+        flight: "BAW143", airline: "British Airways", t: "B777-300ER", mil: false, squawk: "2219",
+        lat: 51.35, lon: -0.25, alt_baro: 38200, gs: 496, track: 104,
+        depCode: "LHR", depCity: "London", depCoords: [51.4700, -0.4543], depTime: fmtClock(-45),
+        arrCode: "DEL", arrCity: "New Delhi", arrCoords: [28.5562, 77.1000], arrTime: fmtClock(455), duration: "8h 20m", progress: "9% complete"
+      },
+      {
+        flight: "IAM7700", airline: "IAF Tactical", t: "C-130J", mil: true, squawk: "7700",
+        lat: 26.55, lon: 83.60, alt_baro: 18500, gs: 315, track: 88,
+        depCode: "GOP", depCity: "Gorakhpur", depCoords: [26.7397, 83.4497], depTime: fmtClock(-15),
+        arrCode: "LKO", arrCity: "Lucknow", arrCoords: [26.7606, 80.8893], arrTime: fmtClock(30), duration: "0h 45m", progress: "33% complete"
+      }
+    ];
+
+    function generateSectorFlights(lat, lon) {
       return [
-        { flight: "IGO2412", lat: lat + 0.35, lon: lon - 0.55, alt_baro: 34000, gs: 440, track: 285, t: "A320", from: "VEGK (Gorakhpur)", to: "VIDP (Delhi)", squawk: "2104" },
-        { flight: "AIC802", lat: lat - 0.45, lon: lon + 0.65, alt_baro: 37000, gs: 465, track: 115, t: "B738", from: "VIDP (Delhi)", to: "VEBN (Varanasi)", squawk: "1420" },
-        { flight: "AKJ1104", lat: lat + 0.70, lon: lon + 0.35, alt_baro: 31000, gs: 420, track: 180, t: "B38M", from: "VNKT (Kathmandu)", to: "VECC (Kolkata)", squawk: "3312" },
-        { flight: "SEJ518", lat: lat - 0.60, lon: lon - 0.40, alt_baro: 28500, gs: 395, track: 60, t: "A320", from: "VILK (Lucknow)", to: "VEPT (Patna)", squawk: "4510" },
-        { flight: "UAE504", lat: lat + 0.15, lon: lon - 1.10, alt_baro: 39000, gs: 485, track: 250, t: "B77W", from: "VECC (Kolkata)", to: "OMDB (Dubai)", squawk: "6201" },
-        { flight: "IAM7700", lat: lat - 0.20, lon: lon + 0.25, alt_baro: 18000, gs: 310, track: 90, t: "C130", from: "VEGK (Gorakhpur)", to: "VILK (Lucknow)", squawk: "7700" }
+        {
+          flight: "IGO" + Math.floor(500 + Math.abs(lat * 7)), airline: "IndiGo", t: "A321neo", mil: false, squawk: "2240",
+          lat: lat + 0.45, lon: lon - 0.55, alt_baro: 35000, gs: 448, track: 280,
+          depCode: "DEP1", depCity: "Origin Hub", depCoords: [lat + 1.2, lon + 1.4], depTime: fmtClock(-40),
+          arrCode: "ARR1", arrCity: "Destination Hub", arrCoords: [lat - 1.3, lon - 1.6], arrTime: fmtClock(65), duration: "1h 45m", progress: "38% complete"
+        },
+        {
+          flight: "AIC" + Math.floor(600 + Math.abs(lon * 6)), airline: "Air India", t: "A350-900", mil: false, squawk: "1508",
+          lat: lat - 0.48, lon: lon + 0.65, alt_baro: 37500, gs: 472, track: 112,
+          depCode: "DEP2", depCity: "Metro Airport", depCoords: [lat - 1.1, lon - 1.2], depTime: fmtClock(-50),
+          arrCode: "ARR2", arrCity: "Intl Terminal", arrCoords: [lat + 1.4, lon + 1.5], arrTime: fmtClock(70), duration: "2h 00m", progress: "42% complete"
+        },
+        {
+          flight: "UAE" + Math.floor(700 + Math.abs(lat * 5)), airline: "Emirates", t: "A380-800", mil: false, squawk: "6410",
+          lat: lat + 0.72, lon: lon + 0.35, alt_baro: 39500, gs: 492, track: 190,
+          depCode: "DEP3", depCity: "Global Hub", depCoords: [lat + 1.8, lon + 0.6], depTime: fmtClock(-60),
+          arrCode: "ARR3", arrCity: "Regional Hub", arrCoords: [lat - 1.6, lon - 0.5], arrTime: fmtClock(90), duration: "2h 30m", progress: "40% complete"
+        }
       ];
     }
 
-    let currentPlanes = buildPlanesAround(26.76, 83.37);
+    let flights = [...SEED_FLIGHTS];
 
-    function getAirlineStyle(callsignRaw, squawk) {
-      const cs = (callsignRaw || "").trim().toUpperCase();
-      if (["7700", "7600", "7500"].includes(String(squawk || ""))) return { name: "EMERGENCY", color: "#ff1e1e" };
-      if (cs.startsWith("IGO")) return { name: "IndiGo", color: "#38bdf8" };
-      if (cs.startsWith("AIC")) return { name: "Air India", color: "#ef4444" };
-      if (cs.startsWith("AKJ")) return { name: "Akasa Air", color: "#fb923c" };
-      if (cs.startsWith("SEJ")) return { name: "SpiceJet", color: "#facc15" };
-      if (cs.startsWith("UAE")) return { name: "Emirates", color: "#eab308" };
-      return { name: "Commercial", color: "#34d399" };
+    function getColor(p) {
+      if (["7700", "7600", "7500"].includes(String(p.squawk || ""))) return "#ff3b3b";
+      if (p.mil) return "#f59e0b";
+      const cs = (p.flight || "").toUpperCase();
+      if (cs.startsWith("IGO")) return "#38bdf8";
+      if (cs.startsWith("AIC")) return "#fb7185";
+      if (cs.startsWith("AKJ")) return "#fb923c";
+      if (cs.startsWith("SEJ")) return "#facc15";
+      if (cs.startsWith("UAE")) return "#fde047";
+      return "#00f59b";
     }
 
-    async function openCard(f, callsign, airline) {
-      document.getElementById("cardTitle").innerHTML = `<span style="color:${airline.color}">●</span> ${callsign} (${airline.name})`;
-      document.getElementById("cardAlt").innerText = f.alt_baro ? f.alt_baro + " ft" : "N/A";
-      document.getElementById("cardSpd").innerText = f.gs ? Math.round(f.gs * 1.852) + " km/h" : "N/A";
-      document.getElementById("cardHdg").innerText = f.track !== undefined ? Math.round(f.track) + "°" : "N/A";
-      document.getElementById("cardMeta").innerText = `Type: ${f.t || "N/A"} | ${f.lat.toFixed(2)}, ${f.lon.toFixed(2)}`;
-      document.getElementById("cardRoute").innerHTML = `🛫 <b>Takeoff:</b> ${f.from || "Checking..."}<br>🛬 <b>Landing:</b> ${f.to || "Checking..."}`;
-      document.getElementById("infoCard").classList.add("active");
+    function formatAlt(ft) {
+      if (!ft && ft !== 0) return "N/A";
+      return metricUnits ? Math.round(ft * 0.3048) + " m" : Math.round(ft) + " ft";
+    }
 
-      if (!f.from && callsign && callsign !== "UNKNOWN") {
-        try {
-          const r = await fetch(`https://hexdb.io/api/v1/route/icao/${encodeURIComponent(callsign)}`);
-          if (r.ok) {
-            const txt = (await r.text()).trim();
-            if (txt && txt.includes("-")) {
-              const parts = txt.split("-");
-              const fromCode = parts[0].trim();
-              const toCode = parts[parts.length - 1].trim();
-              document.getElementById("bookFrom").value = fromCode.slice(-3);
-              document.getElementById("bookTo").value = toCode.slice(-3);
-              const fromName = AIRPORTS[fromCode] ? `${AIRPORTS[fromCode]} (${fromCode})` : fromCode;
-              const toName = AIRPORTS[toCode] ? `${AIRPORTS[toCode]} (${toCode})` : toCode;
-              document.getElementById("cardRoute").innerHTML = `🛫 <b>Takeoff:</b> ${fromName}<br>🛬 <b>Landing:</b> ${toName}`;
-            }
-          }
-        } catch (_) {}
+    function formatSpd(kts) {
+      if (!kts && kts !== 0) return "N/A";
+      return metricUnits ? Math.round(kts * 1.852) + " km/h" : Math.round(kts) + " kts";
+    }
+
+    function drawRouteLine(p) {
+      routeLayer.clearLayers();
+      if (!p) return;
+      const pts = [];
+      if (p.depCoords) pts.push(p.depCoords);
+      pts.push([p.lat, p.lon]);
+      if (p.arrCoords) pts.push(p.arrCoords);
+      if (pts.length >= 2) {
+        L.polyline(pts, { color: getColor(p), weight: 2.5, dashArray: "6, 6", opacity: 0.9 }).addTo(routeLayer);
       }
     }
 
-    function renderPlanes(labelText) {
-      markersLayer.clearLayers();
-      let list = currentPlanes.filter(f => f.lat && f.lon);
+    function selectFlight(p) {
+      selectedPlane = p;
+      const col = getColor(p);
+      document.getElementById("dCallsign").innerHTML = `<span style="color:${col}">✈</span> ${p.flight || "UNKNOWN"}`;
+      document.getElementById("dAirline").innerText = `${p.airline || "Commercial"} • ${p.t || "Aircraft"} • SQK ${p.squawk || "2000"}`;
+      document.getElementById("dDepCode").innerText = p.depCode || "DEP";
+      document.getElementById("dDepCity").innerText = p.depCity || "Departure";
+      document.getElementById("dDepTime").innerText = `DEP ${p.depTime || "--:--"}`;
+      document.getElementById("dArrCode").innerText = p.arrCode || "ARR";
+      document.getElementById("dArrCity").innerText = p.arrCity || "Arrival";
+      document.getElementById("dArrTime").innerText = `ARR ${p.arrTime || "--:--"}`;
+      document.getElementById("dDuration").innerText = p.duration || "1h 30m";
+      document.getElementById("dProgress").innerText = p.progress || "Live tracking";
+
+      document.getElementById("dAlt").innerText = formatAlt(p.alt_baro);
+      document.getElementById("dSpd").innerText = formatSpd(p.gs);
+      document.getElementById("dHdg").innerText = p.track !== undefined ? Math.round(p.track) + "°" : "N/A";
+
+      document.getElementById("bFrom").value = p.depCode || "GOP";
+      document.getElementById("bTo").value = p.arrCode || "DEL";
+      document.getElementById("dFareHint").innerText = `${p.depCode || "DEP"} ➔ ${p.arrCode || "ARR"}`;
+
+      drawRouteLine(p);
+      document.getElementById("flightDrawer").classList.add("open");
+    }
+
+    function renderAll() {
+      planesLayer.clearLayers();
+      let list = flights.filter(f => typeof f.lat === "number" && typeof f.lon === "number");
+      if (milOnly) list = list.filter(f => !!f.mil);
       if (emgOnly) list = list.filter(f => ["7700", "7600", "7500"].includes(String(f.squawk || "")));
 
-      list.forEach(f => {
-        const cs = (f.flight || "UNKNOWN").trim();
-        const style = getAirlineStyle(cs, f.squawk);
+      list.forEach(p => {
+        const col = getColor(p);
+        const hdg = p.track || 0;
         const icon = L.divIcon({
-          html: `<div style="transform:rotate(${f.track || 0}deg);font-size:20px;color:${style.color};">✈️</div>`,
-          className: "",
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
-        });
-        const m = L.marker([f.lat, f.lon], { icon });
-        m.on("click", () => openCard(f, cs, style));
-        m.addTo(markersLayer);
-      });
-      statusEl.innerText = `${labelText || "RADAR"}: ${list.length}`;
-    }
-
-    async function tryLiveFeed() {
-      const c = map.getCenter();
-      const url = milOnly
-        ? "https://api.adsb.lol/v2/mil"
-        : `https://api.adsb.lol/v2/point/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}/250`;
-
-      try {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 2500);
-        const res = await fetch(url, { signal: ctrl.signal });
-        clearTimeout(t);
-        if (!res.ok) return;
-        const data = await res.json();
-        if (Array.isArray(data.ac) && data.ac.length > 0) {
-          currentPlanes = data.ac;
-          renderPlanes("LIVE");
-        }
-      } catch (_) {}
-    }
-
-    renderPlanes("RADAR");
-    tryLiveFeed();
-    setInterval(tryLiveFeed, 12000);
-
-    document.getElementById("closeCardBtn").onclick = () => document.getElementById("infoCard").classList.remove("active");
-    document.getElementById("bookToggleBtn").onclick = () => document.getElementById("bookingPanel").classList.toggle("open");
-    document.getElementById("milBtn").onclick = () => {
-      milOnly = !milOnly;
-      emgOnly = false;
-      const c = map.getCenter();
-      currentPlanes = buildPlanesAround(c.lat, c.lng);
-      renderPlanes("RADAR");
-      tryLiveFeed();
-    };
-    document.getElementById("emgBtn").onclick = () => {
-      emgOnly = !emgOnly;
-      milOnly = false;
-      renderPlanes("RADAR");
-    };
-    document.getElementById("nearBtn").onclick = () => {
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(p => {
-          map.setView([p.coords.latitude, p.coords.longitude], 8);
-          currentPlanes = buildPlanesAround(p.coords.latitude, p.coords.longitude);
-          renderPlanes("RADAR");
-          tryLiveFeed();
-        });
-      }
-    };
-    document.getElementById("goBtn").onclick = async () => {
-      const q = document.getElementById("searchInput").value.trim();
-      if (!q) return;
-      const m = currentPlanes.find(f => (f.flight || "").toUpperCase().includes(q.toUpperCase()) && f.lat && f.lon);
-      if (m) {
-        map.setView([m.lat, m.lon], 9);
-        openCard(m, (m.flight || "UNKNOWN").trim(), getAirlineStyle(m.flight, m.squawk));
-        return;
-      }
-      try {
-        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`);
-        const arr = await r.json();
-        if (arr && arr[0]) {
-          const nLat = parseFloat(arr[0].lat);
-          const nLon = parseFloat(arr[0].lon);
-          map.setView([nLat, nLon], 7);
-          currentPlanes = buildPlanesAround(nLat, nLon);
-          renderPlanes("RADAR");
-          tryLiveFeed();
-        }
-      } catch (_) {}
-    };
-    document.getElementById("bookGoBtn").onclick = () => {
-      const fromV = document.getElementById("bookFrom").value.trim() || "DEL";
-      const toV = document.getElementById("bookTo").value.trim() || "BOM";
-      const p = document.getElementById("bookPlatform").value;
-      const u = p === "skyscanner"
-        ? `https://www.skyscanner.co.in/transport/flights/${fromV.toLowerCase()}/${toV.toLowerCase()}/`
-        : p === "ixigo"
-        ? `https://www.ixigo.com/flights/search?from=${encodeURIComponent(fromV)}&to=${encodeURIComponent(toV)}`
-        : `https://www.google.com/travel/flights?q=flights+from+${encodeURIComponent(fromV)}+to+${encodeURIComponent(toV)}`;
-      window.open(u, "_blank", "noopener");
-    };
-  </script>
-</body>
-</html>
+          html: `<div class="plane-marker" style="border-color:${col}">
+            <svg class="plane-svg" viewBox="0 0 24 24" fill="${col}" style="transform:rotate(${hdg}deg)">
+              <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2
