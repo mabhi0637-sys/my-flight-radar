@@ -6,88 +6,153 @@
   <title>ABHISHEK MISHRA [ADMIN] — GLOBAL FLIGHT RADAR</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    :root {
-      --bg: #070d19;
-      --panel: #0e1729;
-      --panel-2: #15223b;
-      --border: #243658;
-      --text: #e6edf7;
-      --muted: #8fa2c2;
-      --accent: #00f59b;
-      --admin: #f59e0b;
-      --sky: #38bdf8;
-    }
     * { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; height: 100%; width: 100%;
-      background: var(--bg); color: var(--text);
+      background: #070d19; color: #e6edf7;
       font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
       overflow: hidden;
     }
+
+    /* LOCK SCREEN */
+    #lockScreen {
+      position: fixed; inset: 0; z-index: 9999;
+      background: radial-gradient(circle at top, #111d38 0%, #050914 75%);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .lock-card {
+      width: 100%; max-width: 460px;
+      background: rgba(13, 22, 41, 0.96);
+      border: 1px solid #263b63;
+      border-radius: 16px;
+      padding: 26px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      text-align: center;
+    }
+    .admin-hero {
+      font-size: 24px; font-weight: 900; letter-spacing: 1.5px;
+      background: linear-gradient(90deg, #00f59b, #38bdf8, #f59e0b, #00f59b);
+      background-size: 250% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: glowFlow 3.5s linear infinite;
+      margin-bottom: 6px;
+    }
+    @keyframes glowFlow {
+      0% { background-position: 0% center; }
+      100% { background-position: 250% center; }
+    }
+    .admin-tag {
+      display: inline-block;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #070d19; font-size: 10px; font-weight: 900;
+      padding: 3px 10px; border-radius: 999px; letter-spacing: 1px;
+      margin-bottom: 16px;
+    }
+    .type-box {
+      min-height: 78px;
+      background: #080e1c;
+      border: 1px solid #1e3154;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #93c5fd;
+      text-align: left;
+      margin-bottom: 16px;
+    }
+    .cursor {
+      display: inline-block; width: 8px; height: 14px;
+      background: #00f59b; margin-left: 3px; vertical-align: middle;
+      animation: blink 0.8s infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .pass-row { display: flex; gap: 8px; }
+    .pass-input {
+      flex: 1; background: #070d19; color: #fff;
+      border: 1px solid #2c436e; border-radius: 9px;
+      padding: 10px 12px; font-size: 14px; outline: none;
+    }
+    .pass-input:focus { border-color: #00f59b; }
+    .unlock-btn {
+      background: linear-gradient(135deg, #00f59b, #38bdf8);
+      color: #050b14; border: none; border-radius: 9px;
+      padding: 10px 16px; font-size: 13px; font-weight: 900;
+      cursor: pointer;
+    }
+    .err-msg {
+      margin-top: 10px; min-height: 18px;
+      font-size: 12px; font-weight: 700; color: #f87171;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-9px); }
+      40%, 80% { transform: translateX(9px); }
+    }
+    .shake { animation: shake 0.35s ease; border-color: #ef4444 !important; }
+
+    /* TOPBAR & MAP */
     #topbar {
       min-height: 52px;
       padding: 8px 14px;
-      background: rgba(14, 23, 41, 0.98);
-      border-bottom: 1px solid var(--border);
+      background: #0e1729;
+      border-bottom: 1px solid #243658;
       display: flex; flex-wrap: wrap; gap: 10px;
       align-items: center; justify-content: space-between;
       position: relative; z-index: 1200;
     }
     .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .brand-title { font-weight: 800; letter-spacing: 0.6px; font-size: 14px; color: #fff; }
+    .brand-title {
+      font-weight: 900; letter-spacing: 0.8px; font-size: 15px;
+      background: linear-gradient(90deg, #00f59b, #38bdf8, #f59e0b);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
     .admin-badge {
       background: linear-gradient(135deg, #f59e0b, #ef4444);
       color: #090d16; font-weight: 900; font-size: 10px;
       padding: 3px 8px; border-radius: 999px; letter-spacing: 0.8px;
-      box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
     }
     .live-pill {
       background: rgba(0, 245, 155, 0.12);
       border: 1px solid rgba(0, 245, 155, 0.45);
-      color: var(--accent); font-size: 11px; font-weight: 700;
+      color: #00f59b; font-size: 11px; font-weight: 700;
       padding: 3px 9px; border-radius: 999px; font-family: monospace;
     }
     .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .ctrl-input, .ctrl-select {
-      background: #080e1a; color: #fff; border: 1px solid var(--border);
-      border-radius: 7px; padding: 6px 10px; font-size: 12px; outline: none;
+    .ctrl-input {
+      background: #080e1a; color: #fff; border: 1px solid #243658;
+      border-radius: 7px; padding: 6px 10px; font-size: 12px; width: 175px; outline: none;
     }
-    .ctrl-input { width: 165px; }
     .btn {
-      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      background: #15223b; color: #e6edf7; border: 1px solid #243658;
       border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 600;
-      cursor: pointer; transition: 0.15s ease;
+      cursor: pointer;
     }
-    .btn:hover { border-color: var(--sky); transform: translateY(-1px); }
-    .btn.active { background: rgba(56, 189, 248, 0.2); border-color: var(--sky); color: #7dd3fc; }
+    .btn.active { background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; color: #7dd3fc; }
     .btn.alert.active { background: rgba(239, 68, 68, 0.22); border-color: #f87171; color: #fca5a5; }
 
-    #map {
-      height: calc(100vh - 52px);
-      width: 100%;
-      background-color: #0d1b2a;
-      background-image:
-        linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
-      background-size: 48px 48px;
-    }
+    #map { height: calc(100vh - 52px); width: 100%; }
 
     .plane-marker {
       display: flex; align-items: center; justify-content: center;
       width: 30px; height: 30px; border-radius: 50%;
       background: rgba(9, 13, 22, 0.88);
-      border: 1.5px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
     }
     .plane-svg { width: 18px; height: 18px; display: block; }
 
+    /* FLIGHT DRAWER */
     #flightDrawer {
       display: none;
       position: fixed; right: 14px; top: 66px;
       width: 94vw; max-width: 410px; max-height: calc(100vh - 82px);
       overflow-y: auto;
       background: rgba(14, 23, 41, 0.98);
-      border: 1px solid var(--sky);
+      border: 1px solid #38bdf8;
       border-radius: 14px; padding: 16px;
       z-index: 2000;
       box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
@@ -95,66 +160,81 @@
     #flightDrawer.open { display: block; }
     .drawer-head {
       display: flex; justify-content: space-between; align-items: flex-start;
-      border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px;
+      border-bottom: 1px solid #243658; padding-bottom: 10px; margin-bottom: 12px;
     }
     .cs-title { font-size: 17px; font-weight: 800; color: #fff; }
-    .airline-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .airline-sub { font-size: 12px; color: #8fa2c2; margin-top: 2px; }
     .close-x {
-      background: var(--panel-2); color: #fff; border: 1px solid var(--border);
+      background: #15223b; color: #fff; border: 1px solid #243658;
       border-radius: 7px; padding: 4px 10px; cursor: pointer; font-weight: 700;
     }
     .route-card {
-      background: var(--panel-2); border: 1px solid var(--border);
+      background: #15223b; border: 1px solid #243658;
       border-radius: 11px; padding: 12px; margin-bottom: 12px;
     }
     .od-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .airport-box { flex: 1; }
-    .airport-code { font-size: 18px; font-weight: 900; color: var(--accent); font-family: monospace; }
-    .airport-city { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .airport-code { font-size: 18px; font-weight: 900; color: #00f59b; font-family: monospace; }
+    .airport-city { font-size: 11px; color: #8fa2c2; margin-top: 1px; }
     .airport-time { font-size: 12px; font-weight: 700; color: #fff; margin-top: 4px; font-family: monospace; }
     .mid-flight { text-align: center; flex: 1; }
     .dur-pill {
       display: inline-block; background: rgba(56, 189, 248, 0.16);
-      color: var(--sky); border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4);
       font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
       font-family: monospace;
     }
-    .mid-line { height: 1px; background: var(--border); margin: 7px 0; }
-    .eta-sub { font-size: 11px; color: var(--muted); font-family: monospace; }
+    .mid-line { height: 1px; background: #243658; margin: 7px 0; }
+    .eta-sub { font-size: 11px; color: #8fa2c2; font-family: monospace; }
 
     .telemetry-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .tele-box {
-      background: var(--panel-2); border: 1px solid var(--border);
+      background: #15223b; border: 1px solid #243658;
       border-radius: 9px; padding: 8px; text-align: center;
     }
-    .tele-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .tele-lbl { font-size: 10px; color: #8fa2c2; text-transform: uppercase; }
     .tele-val { font-size: 13px; font-weight: 800; color: #fff; margin-top: 3px; font-family: monospace; }
 
     .booking-box {
       background: linear-gradient(160deg, rgba(21, 34, 59, 0.95), rgba(10, 17, 32, 0.98));
-      border: 1px solid rgba(0, 245, 155, 0.4);
+      border: 1px solid rgba(0, 245, 155, 0.45);
       border-radius: 12px; padding: 12px;
     }
     .book-header {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 10px; font-size: 13px; font-weight: 800; color: var(--accent);
+      margin-bottom: 10px; font-size: 13px; font-weight: 800; color: #00f59b;
     }
     .book-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-    .field label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .field label { display: block; font-size: 10px; color: #8fa2c2; margin-bottom: 3px; }
     .field input, .field select {
       width: 100%; background: #070d19; color: #fff;
-      border: 1px solid var(--border); border-radius: 7px;
+      border: 1px solid #243658; border-radius: 7px;
       padding: 6px 8px; font-size: 12px;
     }
     .book-submit {
       width: 100%; margin-top: 4px;
-      background: linear-gradient(135deg, var(--accent), var(--sky));
+      background: linear-gradient(135deg, #00f59b, #38bdf8);
       color: #06101c; border: none; border-radius: 8px;
       padding: 9px 12px; font-size: 13px; font-weight: 900; cursor: pointer;
     }
   </style>
 </head>
 <body>
+  <!-- PASSWORD LOCK SCREEN -->
+  <div id="lockScreen">
+    <div class="lock-card" id="lockCard">
+      <div class="admin-hero">ABHISHEK MISHRA</div>
+      <div class="admin-tag">ADMIN TERMINAL</div>
+      <div class="type-box"><span id="typeText"></span><span class="cursor"></span></div>
+      <div class="pass-row">
+        <input type="password" id="passInput" class="pass-input" placeholder="Enter access password..." />
+        <button type="button" class="unlock-btn" id="unlockBtn">Unlock</button>
+      </div>
+      <div class="err-msg" id="errMsg"></div>
+    </div>
+  </div>
+
+  <!-- MAIN RADAR APP -->
   <div id="topbar">
     <div class="brand">
       <span class="brand-title">✈️ ABHISHEK MISHRA</span>
@@ -165,11 +245,6 @@
       <input type="text" id="searchInput" class="ctrl-input" placeholder="Search city, airport, flight..." />
       <button type="button" class="btn" id="goBtn">Search</button>
       <button type="button" class="btn" id="nearBtn">📍 Near Me</button>
-      <select id="themeSelect" class="ctrl-select" title="Map Theme">
-        <option value="simple">Theme: Simple Map</option>
-        <option value="dark">Theme: Dark Radar</option>
-        <option value="earth">Theme: Earth View</option>
-      </select>
       <button type="button" class="btn" id="unitBtn">Unit: Imperial</button>
       <button type="button" class="btn" id="milBtn">🎖️ MIL</button>
       <button type="button" class="btn alert" id="emgBtn">🚨 7700</button>
@@ -216,7 +291,7 @@
     <div class="booking-box">
       <div class="book-header">
         <span>🎫 FLIGHT BOOKING DESK</span>
-        <span style="font-size:11px; color:var(--muted);" id="dFareHint">Live Route</span>
+        <span style="font-size:11px; color:#8fa2c2;" id="dFareHint">Live Route</span>
       </div>
       <div class="book-grid">
         <div class="field"><label>From (Airport / City)</label><input type="text" id="bFrom" value="GOP" /></div>
@@ -258,15 +333,46 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const map = L.map("map", { zoomControl: true }).setView([26.76, 83.37], 6);
+    /* TYPEWRITER & PASSWORD LOCK */
+    const PASS = "abhi123";
+    const introMsg = "Welcome to ABHISHEK MISHRA's Global Flight Radar — crafted with passion for live tracking & smart web systems.\nNeed password to open.";
+    let charIdx = 0;
+    const typeEl = document.getElementById("typeText");
 
-    const THEMES = {
-      simple: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }),
-      dark: L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19 }),
-      earth: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18 })
-    };
-    let activeBaseLayer = THEMES.simple.addTo(map);
-    setTimeout(() => map.invalidateSize(), 200);
+    function runTypewriter() {
+      if (charIdx < introMsg.length) {
+        const ch = introMsg[charIdx];
+        typeEl.innerHTML += ch === "\n" ? "<br><br>" : ch;
+        charIdx++;
+        setTimeout(runTypewriter, 28);
+      }
+    }
+    runTypewriter();
+
+    function tryUnlock() {
+      const val = document.getElementById("passInput").value;
+      const card = document.getElementById("lockCard");
+      const err = document.getElementById("errMsg");
+      if (val === PASS) {
+        document.getElementById("lockScreen").style.display = "none";
+        setTimeout(() => map.invalidateSize(), 150);
+      } else {
+        err.innerText = "Access Denied — Invalid Password!";
+        card.classList.remove("shake");
+        void card.offsetWidth;
+        card.classList.add("shake");
+        document.getElementById("passInput").value = "";
+      }
+    }
+
+    document.getElementById("unlockBtn").onclick = tryUnlock;
+    document.getElementById("passInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") tryUnlock();
+    });
+
+    /* SIMPLE STANDARD MAP (NO THEME SWITCHER, NEVER BLANK) */
+    const map = L.map("map", { zoomControl: true }).setView([26.76, 83.37], 6);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(map);
 
     const planesLayer = L.layerGroup().addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
@@ -353,76 +459,4 @@
 
     let flights = [...SEED_FLIGHTS];
 
-    function getColor(p) {
-      if (["7700", "7600", "7500"].includes(String(p.squawk || ""))) return "#ff3b3b";
-      if (p.mil) return "#f59e0b";
-      const cs = (p.flight || "").toUpperCase();
-      if (cs.startsWith("IGO")) return "#38bdf8";
-      if (cs.startsWith("AIC")) return "#fb7185";
-      if (cs.startsWith("AKJ")) return "#fb923c";
-      if (cs.startsWith("SEJ")) return "#facc15";
-      if (cs.startsWith("UAE")) return "#fde047";
-      return "#00f59b";
-    }
-
-    function formatAlt(ft) {
-      if (!ft && ft !== 0) return "N/A";
-      return metricUnits ? Math.round(ft * 0.3048) + " m" : Math.round(ft) + " ft";
-    }
-
-    function formatSpd(kts) {
-      if (!kts && kts !== 0) return "N/A";
-      return metricUnits ? Math.round(kts * 1.852) + " km/h" : Math.round(kts) + " kts";
-    }
-
-    function drawRouteLine(p) {
-      routeLayer.clearLayers();
-      if (!p) return;
-      const pts = [];
-      if (p.depCoords) pts.push(p.depCoords);
-      pts.push([p.lat, p.lon]);
-      if (p.arrCoords) pts.push(p.arrCoords);
-      if (pts.length >= 2) {
-        L.polyline(pts, { color: getColor(p), weight: 2.5, dashArray: "6, 6", opacity: 0.9 }).addTo(routeLayer);
-      }
-    }
-
-    function selectFlight(p) {
-      selectedPlane = p;
-      const col = getColor(p);
-      document.getElementById("dCallsign").innerHTML = `<span style="color:${col}">✈</span> ${p.flight || "UNKNOWN"}`;
-      document.getElementById("dAirline").innerText = `${p.airline || "Commercial"} • ${p.t || "Aircraft"} • SQK ${p.squawk || "2000"}`;
-      document.getElementById("dDepCode").innerText = p.depCode || "DEP";
-      document.getElementById("dDepCity").innerText = p.depCity || "Departure";
-      document.getElementById("dDepTime").innerText = `DEP ${p.depTime || "--:--"}`;
-      document.getElementById("dArrCode").innerText = p.arrCode || "ARR";
-      document.getElementById("dArrCity").innerText = p.arrCity || "Arrival";
-      document.getElementById("dArrTime").innerText = `ARR ${p.arrTime || "--:--"}`;
-      document.getElementById("dDuration").innerText = p.duration || "1h 30m";
-      document.getElementById("dProgress").innerText = p.progress || "Live tracking";
-
-      document.getElementById("dAlt").innerText = formatAlt(p.alt_baro);
-      document.getElementById("dSpd").innerText = formatSpd(p.gs);
-      document.getElementById("dHdg").innerText = p.track !== undefined ? Math.round(p.track) + "°" : "N/A";
-
-      document.getElementById("bFrom").value = p.depCode || "GOP";
-      document.getElementById("bTo").value = p.arrCode || "DEL";
-      document.getElementById("dFareHint").innerText = `${p.depCode || "DEP"} ➔ ${p.arrCode || "ARR"}`;
-
-      drawRouteLine(p);
-      document.getElementById("flightDrawer").classList.add("open");
-    }
-
-    function renderAll() {
-      planesLayer.clearLayers();
-      let list = flights.filter(f => typeof f.lat === "number" && typeof f.lon === "number");
-      if (milOnly) list = list.filter(f => !!f.mil);
-      if (emgOnly) list = list.filter(f => ["7700", "7600", "7500"].includes(String(f.squawk || "")));
-
-      list.forEach(p => {
-        const col = getColor(p);
-        const hdg = p.track || 0;
-        const icon = L.divIcon({
-          html: `<div class="plane-marker" style="border-color:${col}">
-            <svg class="plane-svg" viewBox="0 0 24 24" fill="${col}" style="transform:rotate(${hdg}deg)">
-              <path d="M2
+    function getC
