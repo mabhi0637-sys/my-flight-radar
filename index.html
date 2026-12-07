@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ABHISHEK MISHRA - LIVE FLIGHT RADAR</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; width: 100%; background: #0b1120; color: #0f0; font-family: monospace; overflow: hidden; }
+    #header {
+      padding: 8px 12px; background: #141b2d; border-bottom: 1px solid #26324d;
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; font-size: 12px;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .ctrl-input {
+      background: #090d16; color: #fff; border: 1px solid #334155;
+      border-radius: 5px; padding: 5px 8px; font-family: monospace; font-size: 12px; width: 150px; outline: none;
+    }
+    .btn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #475569; border-radius: 5px;
+      padding: 5px 9px; font-family: monospace; font-size: 12px; cursor: pointer;
+    }
+    #map { height: calc(100vh - 46px); width: 100%; background: #0f172a; }
+    #infoCard {
+      display: none; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 95%; max-width: 470px; background: #121826; border: 1px solid #0f0;
+      border-radius: 12px 12px 0 0; padding: 14px 16px; z-index: 2000; color: #eee;
+    }
+    #infoCard.active { display: block; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #263147; padding-bottom: 8px; margin-bottom: 10px; }
+    .close-btn { background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 5px; padding: 3px 9px; cursor: pointer; font-family: monospace; }
+    .route-box { background: #182235; border: 1px solid #283652; border-radius: 7px; padding: 9px 11px; margin-bottom: 10px; font-size: 12px; line-height: 1.5; }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+    .stat-box { background: #182235; padding: 7px 6px; border-radius: 6px; border: 1px solid #283652; }
+    .stat-label { font-size: 10px; color: #94a3b8; }
+    .stat-val { font-size: 13px; font-weight: bold; color: #0f0; margin-top: 2px; }
+    .card-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px; font-size: 11px; color: #94a3b8; }
+    .book-btn { background: #0f0; color: #000; border: none; font-weight: bold; padding: 7px 12px; border-radius: 5px; font-size: 11px; cursor: pointer; font-family: monospace; }
+    #bookingPanel { display: none; margin-top: 10px; border-top: 1px dashed #334155; padding-top: 10px; }
+    #bookingPanel.open { display: block; }
+    .book-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .book-field label { display: block; font-size: 10px; color: #94a3b8; margin-bottom: 3px; }
+    .book-field input, .book-field select { width: 100%; background: #0f172a; color: #fff; border: 1px solid #334155; border-radius: 5px; padding: 6px 8px; font-family: monospace; font-size: 12px; }
+    .book-go-btn { width: 100%; background: #38bdf8; color: #000; border: none; border-radius: 6px; padding: 8px; font-weight: bold; font-family: monospace; font-size: 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <div>
+      <span>✈️ <b>ABHISHEK MISHRA</b> RADAR</span>
+      <span id="status" style="margin-left:8px; color:#0f0;">Starting...</span>
+    </div>
+    <div class="controls">
+      <input type="text" id="searchInput" class="ctrl-input" placeholder="City or flight..." />
+      <button type="button" class="btn" id="goBtn">Go</button>
+      <button type="button" class="btn" id="nearBtn">📍 Near Me</button>
+      <button type="button" class="btn" id="milBtn">🎖️ Mil</button>
+      <button type="button" class="btn" id="emgBtn">🚨 7700</button>
+    </div>
+  </div>
+
+  <div id="map"></div>
+
+  <div id="infoCard">
+    <div class="card-top">
+      <span id="cardTitle" style="font-weight:bold;">Flight Info</span>
+      <button type="button" class="close-btn" id="closeCardBtn">✕</button>
+    </div>
+    <div class="route-box" id="cardRoute">🛫 Takeoff: - | 🛬 Landing: -</div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-label">Altitude</div><div class="stat-val" id="cardAlt">-</div></div>
+      <div class="stat-box"><div class="stat-label">Speed</div><div class="stat-val" id="cardSpd">-</div></div>
+      <div class="stat-box"><div class="stat-label">Heading</div><div class="stat-val" id="cardHdg">-</div></div>
+    </div>
+    <div class="card-actions">
+      <span id="cardMeta">Type: -</span>
+      <button type="button" class="book-btn" id="bookToggleBtn">🎫 Book Flight</button>
+    </div>
+    <div id="bookingPanel">
+      <div class="book-row">
+        <div class="book-field"><label>From</label><input type="text" id="bookFrom" placeholder="GOP / DEL" /></div>
+        <div class="book-field"><label>To</label><input type="text" id="bookTo" placeholder="DEL / BOM" /></div>
+      </div>
+      <div class="book-row">
+        <div class="book-field"><label>Date</label><input type="date" id="bookDate" /></div>
+        <div class="book-field">
+          <label>Platform</label>
+          <select id="bookPlatform">
+            <option value="google">Google Flights</option>
+            <option value="skyscanner">Skyscanner</option>
+            <option value="ixigo">ixigo Flights</option>
+          </select>
+        </div>
+      </div>
+      <button type="button" class="book-go-btn" id="bookGoBtn">Search Flights Now ➔</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const statusEl = document.getElementById("status");
+    const map = L.map("map").setView([26.76, 83.37], 7);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(map);
+    const markersLayer = L.layerGroup().addTo(map);
+
+    let currentPlanes = [];
+    let milOnly = false;
+    let emgOnly = false;
+
+    const AIRPORTS = {
+      "VEGK": "Gorakhpur (GOP)", "VIDP": "Delhi (DEL)", "VABB": "Mumbai (BOM)",
+      "VECC": "Kolkata (CCU)", "VOMM": "Chennai (MAA)", "VOBL": "Bengaluru (BLR)",
+      "VOHS": "Hyderabad (HYD)", "VILK": "Lucknow (LKO)", "VEBN": "Varanasi (VNS)",
+      "VEPT": "Patna (PAT)", "VNKT": "Kathmandu (KTM)", "OMDB": "Dubai (DXB)"
+    };
+
+    function getAirlineStyle(callsignRaw, squawk) {
+      const cs = (callsignRaw || "").trim().toUpperCase();
+      if (["7700", "7600", "7500"].includes(String(squawk || ""))) return { name: "EMERGENCY", color: "#ff1e1e" };
+      if (cs.startsWith("IGO")) return { name: "IndiGo", color: "#38bdf8" };
+      if (cs.startsWith("AIC")) return { name: "Air India", color: "#ef4444" };
+      if (cs.startsWith("AKJ")) return { name: "Akasa Air", color: "#fb923c" };
+      if (cs.startsWith("SEJ")) return { name: "SpiceJet", color: "#facc15" };
+      if (cs.startsWith("UAE")) return { name: "Emirates", color: "#eab308" };
+      return { name: "Commercial", color: "#34d399" };
+    }
+
+    async function openCard(f, callsign, airline) {
+      document.getElementById("cardTitle").innerHTML = `<span style="color:${airline.color}">●</span> ${callsign} (${airline.name})`;
+      document.getElementById("cardAlt").innerText = f.alt_baro ? f.alt_baro + " ft" : "N/A";
+      document.getElementById("cardSpd").innerText = f.gs ? Math.round(f.gs * 1.852) + " km/h" : "N/A";
+      document.getElementById("cardHdg").innerText = f.track !== undefined ? Math.round(f.track) + "°" : "N/A";
+      document.getElementById("cardMeta").innerText = `Type: ${f.t || "N/A"} | ${f.lat.toFixed(2)}, ${f.lon.toFixed(2)}`;
+      document.getElementById("cardRoute").innerHTML = `🛫 <b>Takeoff:</b> Checking...<br>🛬 <b>Landing:</b> Checking...`;
+      document.getElementById("infoCard").classList.add("active");
+
+      if (callsign && callsign !== "UNKNOWN") {
+        try {
+          const r = await fetch(`https://hexdb.io/api/v1/route/icao/${encodeURIComponent(callsign)}`);
+          if (r.ok) {
+            const txt = (await r.text()).trim();
+            if (txt && txt.includes("-")) {
+              const parts = txt.split("-");
+              const fromCode = parts[0].trim();
+              const toCode = parts[parts.length - 1].trim();
+              document.getElementById("bookFrom").value = fromCode.slice(-3);
+              document.getElementById("bookTo").value = toCode.slice(-3);
+              const fromName = AIRPORTS[fromCode] ? `${AIRPORTS[fromCode]} (${fromCode})` : fromCode;
+              const toName = AIRPORTS[toCode] ? `${AIRPORTS[toCode]} (${toCode})` : toCode;
+              document.getElementById("cardRoute").innerHTML = `🛫 <b>Takeoff:</b> ${fromName}<br>🛬 <b>Landing:</b> ${toName}`;
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+      document.getElementById("cardRoute").innerHTML = `🛫 <b>Takeoff:</b> Live feed active<br>🛬 <b>Landing:</b> Live feed active`;
+    }
+
+    function renderPlanes() {
+      markersLayer.clearLayers();
+      let list = currentPlanes.filter(f => f.lat && f.lon);
+      if (emgOnly) list = list.filter(f => ["7700", "7600", "7500"].includes(String(f.squawk || "")));
+
+      list.forEach(f => {
+        const cs = (f.flight || "UNKNOWN").trim();
+        const style = getAirlineStyle(cs, f.squawk);
+        const icon = L.divIcon({
+          html: `<div style="transform:rotate(${f.track || 0}deg);font-size:20px;color:${style.color};">✈️</div>`,
+          className: "",
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+        const m = L.marker([f.lat, f.lon], { icon });
+        m.on("click", () => openCard(f, cs, style));
+        m.addTo(markersLayer);
+      });
+      statusEl.innerText = `LIVE: ${list.length}`;
+    }
+
+    async function loadFlights() {
+      const c = map.getCenter();
+      const targetUrl = milOnly
+        ? "https://api.adsb.lol/v2/mil"
+        : `https://api.adsb.lol/v2/point/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}/250`;
+
+      try {
+        statusEl.innerText = "Updating...";
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
+        const res = await fetch(proxyUrl);
+        const data = await res.json();
+        currentPlanes = Array.isArray(data.ac) ? data.ac : [];
+        renderPlanes();
+      } catch (e) {
+        statusEl.innerText = "Retrying...";
+      }
+    }
+
+    document.getElementById("closeCardBtn").onclick = () => document.getElementById("infoCard").classList.remove("active");
+    document.getElementById("bookToggleBtn").onclick = () => document.getElementById("bookingPanel").classList.toggle("open");
+    document.getElementById("milBtn").onclick = () => { milOnly = !milOnly; emgOnly = false; loadFlights(); };
+    document.getElementById("emgBtn").onclick = () => { emgOnly = !emgOnly; milOnly = false; renderPlanes(); };
+    document.getElementById("nearBtn").onclick = () => {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(p => { map.setView([p.coords.latitude, p.coords.longitude], 8); loadFlights(); });
+      }
+    };
+    document.getElementById("goBtn").onclick = async () => {
+      const q = document.getElementById("searchInput").value.trim();
+      if (!q) return;
+      const m = currentPlanes.find(f => (f.flight || "").toUpperCase().includes(q.toUpperCase()) && f.lat && f.lon);
+      if (m) {
+        map.setView([m.lat, m.lon], 9);
+        openCard(m, (m.flight || "UNKNOWN").trim(), getAirlineStyle(m.flight, m.squawk));
+        return;
+      }
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`);
+      const arr = await r.json();
+      if (arr && arr[0]) { map.setView([parseFloat(arr[0].lat), parseFloat(arr[0].lon)], 7); loadFlights(); }
+    };
+    document.getElementById("bookGoBtn").onclick = () => {
+      const fromV = document.getElementById("bookFrom").value.trim() || "DEL";
+      const toV = document.getElementById("bookTo").value.trim() || "BOM";
+      const p = document.getElementById("bookPlatform").value;
+      const u = p === "skyscanner"
+        ? `https://www.skyscanner.co.in/transport/flights/${fromV.toLowerCase()}/${toV.toLowerCase()}/`
+        : p === "ixigo"
+        ? `https://www.ixigo.com/flights/search?from=${encodeURIComponent(fromV)}&to=${encodeURIComponent(toV)}`
+        : `https://www.google.com/travel/flights?q=flights+from+${encodeURIComponent(fromV)}+to+${encodeURIComponent(toV)}`;
+      window.open(u, "_blank", "noopener");
+    };
+
+    loadFlights();
+    setInterval(loadFlights, 10000);
+    map.on("moveend", () => loadFlights());
+  </script>
+</body>
+</html>
